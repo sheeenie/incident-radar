@@ -1,0 +1,52 @@
+# One command runs the whole platform:  docker compose up --build
+# Each block under `services:` becomes its own container. Containers reach
+# each other by service name (e.g. the ingestion service connects to host "db").
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: radar
+      POSTGRES_PASSWORD: radar # local demo only, never use a password like this for real
+      POSTGRES_DB: radar
+    ports:
+      - "5433:5432" # host 5433, because Postgres.app may already use 5432 on your Mac
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U radar -d radar"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  ingestion:
+    build: ./services/ingestion
+    environment:
+      DATABASE_URL: postgres://radar:radar@db:5432/radar
+      PORT: "8080"
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  simulator:
+    build: ./simulator
+    environment:
+      INGEST_URL: http://ingestion:8080
+      BACKFILL_MINUTES: "30" # send 30 min of history on start so detection has a baseline
+    volumes:
+      - ./simulator/control:/control # `make incident` drops a file here to start an outage
+    depends_on:
+      - ingestion
+    restart: unless-stopped
+
+  # Week 2: add these when you build them.
+  # detection:   { build: ./services/detection,  ports: ["8001:8001"], ... }
+  # summariser:  { build: ./services/summariser, ports: ["8002:8002"], ... }
+  # dashboard:   { build: ./dashboard,           ports: ["5173:80"],   ... }
+
+volumes:
+  pgdata:

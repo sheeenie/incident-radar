@@ -1,0 +1,25 @@
+# secrets: never commit real keys (the LLM API key goes in .env)
+.env
+
+# runtime state written by `make incident`
+simulator/control/*.json
+
+# Go
+services/ingestion/ingestion
+*.test
+coverage.out
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
